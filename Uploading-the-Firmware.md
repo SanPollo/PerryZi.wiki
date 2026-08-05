@@ -1,4 +1,4 @@
-# Uploading the Firmware
+# Index
 
 1. [About](#about)
 2. [Prerequisites](#prerequisites)

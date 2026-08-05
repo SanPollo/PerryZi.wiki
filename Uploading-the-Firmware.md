@@ -1,4 +1,4 @@
-# PerryZi Firmware Upload
+# Uploading the Firmware
 
 1. [About](#about)
 2. [Prerequisites](#prerequisites)

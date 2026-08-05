@@ -1,4 +1,4 @@
-# Command Reference
+## Index
 
 1. [About](#about)
 2. [Core AT Commands](#core-at-commands)

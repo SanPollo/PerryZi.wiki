@@ -2,9 +2,9 @@
 
 1. [About](#about)
 2. [Core AT Commands](#core-at-commands)
-3. [AT& extended commands](#at&-extended-commands)
-4. [AT+ commands](#at+-commands)
-5. [AT$ configuration variables](#at$-configuration-variables)
+3. [AT& extended commands](#at-extended-commands)
+4. [AT+ commands](#at-commands)
+5. [AT$ configuration variables](#at-configuration-variables)
 6. [ATS registers](#ats-registers)
 
 <br>

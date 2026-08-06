@@ -19,6 +19,8 @@ It is geared towards Windows users. If you are using a different operating syste
 
 ### PerryFi 1.0
 
+**WARNING: PerryZi is not stable on the original PerryFi above 9600 baud so please use the [old firmware](https://github.com/SanPollo/PerryFiFW) instead. Because of this, the binary has been removed.**
+
 The only hardware you need is a USB-C cable. Remove the WEMOS D1 mini from the PerryFi before you start. **If you do not, the upload will fail, and you may damage the PerryFi components.**
 
 Download and install the CH340 driver from the [WEMOS site](https://www.wemos.cc/en/latest/ch340_driver.html).

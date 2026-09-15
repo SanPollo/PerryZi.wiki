@@ -11,7 +11,7 @@
 
 ## About
 
-This contains a full list of Hayes-style AT commands compatible with the PerryZi firmware.
+This contains a full list of Hayes-style AT commands compatible with the PerryZi firmware. Note that, for the commands shown as using quotes, those quotes are optional.
 
 <br>
 
@@ -23,7 +23,7 @@ This contains a full list of Hayes-style AT commands compatible with the PerryZi
 | `ATA` | Answer / accept a waiting incoming connection. |
 | `ATB<n>` | Set the serial baud rate. A comma-separated suffix may set the line format (data/parity/stop). |
 | `ATC` | Connect: bring up wifi (and/or open the pending connection). |
-| `ATD"host:port"`<br>`ATDT"host:port"` | Dial a remote host and enter online (stream) mode. The `T` in `ATDT` is optional, as are the quotes. |
+| `ATD"host:port"`<br>`ATDT"host:port"` | Dial a remote host and enter online (stream) mode. The `T` in `ATDT` is optional. |
 | `ATE<n>` | Echo:<br><br>`0` - off<br>`1` - on |
 | `ATF<n>` | Serial flow-control type:<br><br>`0` - RTS/CTS<br>`1` - XON/XOFF, `2` - XON/XOFF auto-off<br>`3` - manual<br>`4` - disabled |
 | `ATH` | Hang up: close all open connections. |

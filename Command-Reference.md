@@ -27,7 +27,7 @@ This contains a full list of Hayes-style AT commands compatible with the PerryZi
 | `ATE<n>` | Echo:<br><br>`0` - off<br>`1` - on |
 | `ATF<n>` | Serial flow-control type:<br><br>`0` - RTS/CTS<br>`1` - XON/XOFF, `2` - XON/XOFF auto-off<br>`3` - manual<br>`4` - disabled |
 | `ATH` | Hang up: close all open connections. |
-| `ATI<n>` | Information:<br><br>`0`/`1`/`5` - settings strings<br>`2` - IP<br>`3` - SSID<br>`4` - firmware version<br>`6` - MAC<br>`7` - date/time<br>`8` - build date<br>`9` - network details<br>`10` - last printer spec<br>`11` - free heap |
+| `ATI<n>` | Information:<br><br>`0` / `1` / `5` - settings strings<br>`2` - IP<br>`3` - SSID<br>`4` - firmware version<br>`6` - MAC<br>`7` - date/time<br>`8` - build date<br>`9` - network details<br>`10` - last printer spec<br>`11` - free heap |
 | `ATL` | Re-send the last packet on a connection. |
 | `ATM` | Hayes compatibility (speaker control); no operation. |
 | `ATN<n>` | Create or remove a TCP listener (server) port. |

@@ -6,12 +6,13 @@
 4. [AT+ commands](#at-commands)
 5. [AT$ configuration variables](#at-configuration-variables)
 6. [ATS registers](#ats-registers)
+7. [Espressif AT commands](#espressif-at-commands)
 
 <br>
 
 ## About
 
-This contains a full list of Hayes-style AT commands compatible with the PerryZi firmware. Note that, for the commands shown as using quotes, those quotes are optional.
+This contains a full list of Hayes-style AT commands compatible with the PerryZi firmware. Note that, for the majority of commands that use quotes, those quotes are optional unless the parameter contains one or more spaces. This is not true, however, for Espressif commands, and quotes should always be used if expected by the command.
 
 <br>
 
@@ -124,3 +125,118 @@ Read a register with `ATS<n>?` and set one with `ATS<n>=<v>`.
 | `62` | Telnet protocol handling on connections. | `0` - off<br>`>0` - on |
 | `63` | Hang-up trigger type. | `0` - none<br>`1`- PPP-hard<br>`2` - DTR<br>`3` - PDP |
 | `64` | Discard incoming NUL bytes. | `0` - off<br>`>0` - on |
+
+<br>
+
+## Espressif AT commands
+
+These commands provide compatibility with software written for the stock Espressif ESP-AT firmware, so that utilities expecting this command set will continue to work. They are available from PerryZi 1.2.4.
+
+Note that, due to compatibility issues with existing software, the MOD-WIFI-ESP8266 build for the Agon Light / Neo6502 uses the Espressif v1.7.6 (NonOS) command set, whereas all other builds use the v2.3.0 (ESP-AT) command set.
+
+#### Compatibility Scope
+
+A single connection only, so `AT+CIPMUX` accepts `0` alone. Plain TCP and UDP only: there is no TLS in PerryZi, so the `SSL` transmission type and the `AT+CIPSSLC*` family are unsupported. IPv6 is unavailable because the ESP8266 Arduino core is built with `LWIP_IPV6=0`, so the `v6` transmission types are rejected.
+
+`AT` and `ATE<n>` are used by this command set too, and behave as described in [Core AT commands](#core-at-commands) above.
+
+<br>
+
+### Basic and system
+
+| Command | Description |
+|---|---|
+| `AT+RST` | Reset the AT layer: closes any open connection and returns `AT+CIPRECVMODE`, `AT+CIPDINFO` and `AT+CIPMODE` to their defaults. Replies `OK` followed by `ready`.<br><br>Note this does **not** reboot the module, which would drop the host's serial settings. |
+| `AT+RESTORE` | Behaves as `AT+RST` above. Unlike stock firmware it does **not** erase the saved configuration; use `AT&F` for that. |
+| `AT+GMR` | Version information, as four lines:<br><br>`AT version:`<br>`SDK version:`<br>`compile time:`<br>`Bin version:` |
+| `AT+CMD?` | List the Espressif commands this firmware supports, as `+CMD:` lines. |
+| `AT+SYSRAM?` | Free heap, in bytes:<br><br>`+SYSRAM:<free>` |
+| `AT+SYSSTORE=<n>` / `AT+SYSSTORE?` | Accept or report the persist-settings flag:<br><br>`+SYSSTORE:<n>`<br><br>PerryZi writes configuration to flash with `AT&W`, so this flag is recorded but does not itself save anything. |
+| `AT+GSLP=<ms>` | Enter deep sleep for the given number of milliseconds. |
+
+<br>
+
+### Wifi
+
+| Command | Description |
+|---|---|
+| `AT+CWMODE=1` / `AT+CWMODE?` | Station mode. Values other than `1` return `ERROR`; SoftAP is not supported.<br><br>`+CWMODE:1` |
+| `AT+CWJAP="SSID","PASSWORD"` | Join an access point. On success replies `WIFI CONNECTED` and `WIFI GOT IP`, then `OK`; on failure `+CWJAP:4` then `FAIL`.<br><br>As with `ATW`, this updates the live settings only - use `AT&W` to persist them. |
+| `AT+CWJAP?` | Report the current access point:<br><br>`+CWJAP:"<ssid>","<bssid>",<channel>,<rssi>`<br><br>or `No AP` when not connected. |
+| `AT+CWQAP` | Disconnect from the current access point. |
+| `AT+CWLAP` | Scan for access points, one line each:<br><br>`+CWLAP:(<ecn>,"<ssid>",<rssi>,"<mac>",<channel>)` |
+| `AT+CWAUTOCONN=<n>` | Automatic reconnection:<br><br>`0` - off<br>`1` - on |
+| `AT+CWSTATE?` | Connection state:<br><br>`+CWSTATE:<state>,"<ssid>"` |
+| `AT+CWHOSTNAME=<name>` / `AT+CWHOSTNAME?` | Read or set the mDNS hostname:<br><br>`+CWHOSTNAME:<name>` |
+| `AT+CWRECONNCFG=<interval>[,<repeat>]` / `AT+CWRECONNCFG?` | Reconnection interval, in seconds:<br><br>`+CWRECONNCFG:<interval>,0` |
+| `AT+CWCOUNTRY?` | Report the WiFi country settings:<br><br>`+CWCOUNTRY:<policy>,"<country code>",<start channel>,<channel count>` |
+| `AT+CWCOUNTRY=<policy>,"<cc>",<start>,<count>` | Set the WiFi country settings.<br><br>`<policy>`:<br><br>`0` - auto<br>`1` - manual |
+| `AT+RFPOWER=<n>` / `AT+RFPOWER?` | Transmit power, in units of 0.25 dBm:<br><br>`+RFPOWER:<n>` |
+| `AT+SLEEP=<n>` / `AT+SLEEP?` | WiFi sleep mode:<br><br>`0` - none<br>`1` - light<br>`2` - modem |
+
+<br>
+
+### Addressing
+
+| Command | Description |
+|---|---|
+| `AT+CIFSR` | Station address, as two lines:<br><br>`+CIFSR:STAIP,"<ip>"`<br>`+CIFSR:STAMAC,"<mac>"` |
+| `AT+CIPSTA?` | IPv4 configuration, as three lines:<br><br>`+CIPSTA:ip:"<ip>"`<br>`+CIPSTA:gateway:"<gateway>"`<br>`+CIPSTA:netmask:"<netmask>"` |
+| `AT+CIPSTA="<ip>"[,"<gateway>"[,"<netmask>"]]` | Set a static address for this session. |
+| `AT+CIPSTAMAC?` | Station MAC address:<br><br>`+CIPSTAMAC:"<mac>"` |
+| `AT+CIPDNS?` | Report the DNS servers in use:<br><br>`+CIPDNS:<manual>,"<dns1>"[,"<dns2>"]` |
+| `AT+CIPDNS=1,"<dns1>"[,"<dns2>"]` | Set the DNS server(s) manually.<br><br>`AT+CIPDNS=0`, which returns DNS to DHCP control, returns `ERROR`: lwIP will only do that on a fresh lease. |
+| `AT+CIPDOMAIN="<host>"` | Resolve a hostname:<br><br>`+CIPDOMAIN:"<ip>"` |
+
+<br>
+
+### Connections
+
+| Command | Description |
+|---|---|
+| `AT+CIPMUX=0` / `AT+CIPMUX?` | Single-connection mode. `1` returns `ERROR`.<br><br>`+CIPMUX:0` |
+| `AT+CIPMODE=0` / `AT+CIPMODE?` | Normal transmission mode. `1` (passthrough) returns `ERROR`.<br><br>`+CIPMODE:0` |
+| `AT+CIPDINFO=<n>` | Include the remote address and port in `+IPD` and `+CIPRECVDATA` replies:<br><br>`0` - off<br>`1` - on |
+| `AT+CIPSTART="TCP","<host>",<port>[,<keepalive>]`<br>`AT+CIPSTART="UDP","<host>",<remote port>[,<local port>]`<br>`AT+CIPSTARTEX=...` | Open a connection. Replies `CONNECT` then `OK`.<br><br>Returns `ERROR` if a connection is already open (preceded by `ALREADY CONNECTED`), or if the `SSL` or `v6` transmission types are requested. |
+| `AT+CIPSEND=<length>` | Send data. Replies `OK` then the `> ` prompt, after which exactly `<length>` raw bytes are read from the serial port. These bytes are taken verbatim: `NUL`, `CR` and `LF` are all passed through unaltered.<br><br>On completion replies `Recv <n> bytes` then `SEND OK`, or `SEND FAIL`.<br><br>Maximum 2048 bytes. |
+| `AT+CIPCLOSE` | Close the connection. Replies `CLOSED` then `OK`. |
+| `AT+CIPSTATUS` | Connection status:<br><br>`STATUS:<state>`<br>`+CIPSTATUS:0,"<type>","<remote ip>",<remote port>,<local port>,0` |
+| `AT+CIPSTATE?` | As `AT+CIPSTATUS` but without the `STATUS:` line. |
+| `AT+CIPSTO=<seconds>` / `AT+CIPSTO?` | Server timeout:<br><br>`+CIPSTO:<seconds>` |
+| `AT+CIPSERVERMAXCONN=<n>` / `AT+CIPSERVERMAXCONN?` | Maximum server connections:<br><br>`+CIPSERVERMAXCONN:<n>` |
+| `AT+CIPSERVER` | Always returns `ERROR`: a server requires `AT+CIPMUX=1`, which is not supported. Use `ATN<n>` instead. |
+| `AT+CIPTCPOPT?` | Report TCP socket options. |
+
+<br>
+
+### Receiving data
+
+Two receive models are supported, selected with `AT+CIPRECVMODE`.
+
+In **active** mode (the default, `AT+CIPRECVMODE=0`) incoming data is pushed to the serial port as it arrives, prefixed with `+IPD,<length>:` and followed by the data itself. With `AT+CIPDINFO=1` the prefix becomes `+IPD,<length>,"<remote ip>",<remote port>:`.
+
+In **passive** mode (`AT+CIPRECVMODE=1`) the arrival of data is announced once with `+IPD,<length>` and no data follows. The data is then read explicitly with `AT+CIPRECVDATA`. A further announcement is not made until the buffer has been drained.
+
+| Command | Description |
+|---|---|
+| `AT+CIPRECVMODE=<n>` / `AT+CIPRECVMODE?` | Receive model:<br><br>`0` - active<br>`1` - passive<br><br>`+CIPRECVMODE:<n>` |
+| `AT+CIPRECVDATA=<length>` | Read up to `<length>` buffered bytes:<br><br>`+CIPRECVDATA:<actual length>,<data>`<br><br>Buffered data stays readable after the remote end disconnects. Once the buffer is empty **and** the connection has gone, `ERROR` is returned. |
+| `AT+CIPRECVLEN?` | Bytes currently buffered:<br><br>`+CIPRECVLEN:<length>,0,0,0,0` |
+
+<br>
+
+### Time
+
+| Command | Description |
+|---|---|
+| `AT+CIPSNTPCFG=<enable>,<timezone>[,"<server>"]` / `AT+CIPSNTPCFG?` | Read or set the SNTP configuration. `<enable>` `0` disables time updates, `1` enables them and forces an immediate update. The server defaults to `uk.pool.ntp.org`.<br><br>`+CIPSNTPCFG:<enable>,<timezone>,"<server>"` |
+| `AT+CIPSNTPTIME?` | Current time in `asctime` format:<br><br>`+CIPSNTPTIME:<Day> <Mon> <date> <hh:mm:ss> <year>`<br><br>Returns `ERROR` if the time has not yet been set. |
+| `AT+SYSTIMESTAMP?` | Current time as a Unix epoch value:<br><br>`+SYSTIMESTAMP:<epoch>`<br><br>Returns `ERROR` if the time has not yet been set. |
+
+<br>
+
+### Diagnostics
+
+| Command | Description |
+|---|---|
+| `AT+PING="<host>"` | Ping a host:<br><br>`+PING:<milliseconds>`<br><br>or `+PING:TIMEOUT` followed by `ERROR`.<br><br>PerryZi's own `AT+PING"<host>"` form, described in [AT+ commands](#at-commands) above, is unaffected and continues to work: the two are told apart by the `=`. |

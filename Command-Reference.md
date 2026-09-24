@@ -132,7 +132,16 @@ Read a register with `ATS<n>?` and set one with `ATS<n>=<v>`.
 
 These commands provide compatibility with software written for the stock Espressif ESP-AT firmware, so that utilities expecting this command set will continue to work. They are available from PerryZi 1.2.4.
 
-Note that, due to compatibility issues with existing software, the MOD-WIFI-ESP8266 build for the Agon Light / Neo6502 uses the Espressif v1.7.6.0 (NonOS) command set, whereas all other builds use the v2.3.0.0 (ESP-AT) command set.
+The MOD-WIFI-ESP8266 build for the Agon Light / Neo6502 uses the Espressif v1.7.6.0 (NonOS) command set, whereas all other builds use the v2.3.0.0 (ESP-AT) command set. This is due to existing Agon Light and Neo6502 software being written for the older Espressif firmware.
+
+#### Differences between command sets
+
+|| `v1.7.6.0` | `v2.3.0.0` |
+|---|---|---|
+| `AT+CIPRECVDATA` reply | `,<len>:<data>` | `:<len>,<data>` |
+| `_CUR` / `_DEF` suffixes | accepted | not accepted |
+| `AT+CIPDOMAIN` reply | `:<ip>` | `:"<ip>"` |
+| Failed `AT+CWJAP` returns | `FAIL` | `ERROR` |
 
 #### Compatibility Scope
 

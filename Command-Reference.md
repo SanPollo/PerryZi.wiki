@@ -4,9 +4,10 @@
 2. [Core AT Commands](#core-at-commands)
 3. [AT& extended commands](#at-extended-commands)
 4. [AT+ commands](#at-commands)
-5. [AT$ configuration variables](#at-configuration-variables)
-6. [ATS registers](#ats-registers)
-7. [Espressif AT commands](#espressif-at-commands)
+5. [SLIP and PPP modes](#slip-and-ppp-modes)
+6. [AT$ configuration variables](#at-configuration-variables)
+7. [ATS registers](#ats-registers)
+8. [Espressif AT commands](#espressif-at-commands)
 
 <br>
 
@@ -25,6 +26,7 @@ This contains a full list of Hayes-style AT commands compatible with the PerryZi
 | `ATB<n>` | Set the serial baud rate. A comma-separated suffix may set the line format (data/parity/stop). |
 | `ATC` | Connect: bring up wifi (and/or open the pending connection). |
 | `ATD"host:port"`<br>`ATDT"host:port"` | Dial a remote host and enter online (stream) mode. The `T` in `ATDT` is optional. |
+| `ATDT5517545`<br>`ATDT5517546` | Enter SLIP mode (`5517545`) or PPP mode (`5517546`), as `AT+SLIP` and `AT+PPP` do, but replying `CONNECT` instead of `OK`. See [SLIP and PPP modes](#slip-and-ppp-modes). |
 | `ATE<n>` | Echo:<br><br>`0` - off<br>`1` - on |
 | `ATF<n>` | Serial flow-control type:<br><br>`0` - RTS/CTS<br>`1` - XON/XOFF, `2` - XON/XOFF auto-off<br>`3` - manual<br>`4` - disabled |
 | `ATH` | Hang up: close all open connections. |
@@ -74,9 +76,42 @@ This contains a full list of Hayes-style AT commands compatible with the PerryZi
 | `AT+CONFIG` | Enter the interactive configuration menu. |
 | `AT+IRC` | Enter IRC chat mode. |
 | `AT+PING"host"` | Ping a host to test connectivity/DNS. |
-| `AT+PPP` | Enter PPP networking mode. |
+| `AT+PPP` | Enter PPP networking mode: the modem becomes a PPP server for the host and routes its traffic to wifi. Replies `OK` once the mode has started, or `ERROR` if it could not be started. See [SLIP and PPP modes](#slip-and-ppp-modes). |
 | `AT+PRINT<mode>:<host>:<port>/<path>` | Print to a CUPS/IPP printer. Mode is `A`scii, or `R`aw. |
-| `AT+SLIP` | Enter SLIP networking mode. |
+| `AT+SLIP` | Enter SLIP networking mode: IP packets over the serial line (RFC 1055), routed by the modem to wifi. Replies `OK` once the mode has started, or `ERROR` if it could not be started. See [SLIP and PPP modes](#slip-and-ppp-modes). |
+
+<br>
+
+## SLIP and PPP modes
+
+In SLIP and PPP modes the serial line is a network link between the host computer and the modem, and the modem routes the host's traffic to and from wifi, translating the host's address to its own wifi address (NAT). The modem keeps its own wifi address, so the host's address does not change when the wifi address does. Incoming connections from the network to the host are not supported.
+
+| Setting | Value |
+|---|---|
+| Host address | `192.168.240.2` |
+| Modem (gateway) address | `192.168.240.1` |
+| Netmask | `255.255.255.0` |
+| Largest IP packet | 1500 bytes |
+
+In SLIP mode the host must be configured with these addresses, and with a DNS server: `AT+CIPDNS?`, sent in command mode, reports the DNS servers the modem uses. In PPP mode the host is given its address, the modem's address and the modem's DNS servers during negotiation (IPCP); no authentication is asked for.
+
+#### Entering
+
+- `AT+SLIP` or `ATDT5517545` for SLIP, `AT+PPP` or `ATDT5517546` for PPP. The modem waits about a second, discards anything else received in that time (such as an `LF` after the command's `CR`), starts the mode and then replies. The host should wait for the reply before sending its first packet.
+- Automatically, from command mode, when the host simply starts sending packets, so that network software does not need to send any AT commands:
+  - With `S65=1` (the default), a complete SLIP frame switches the modem to SLIP mode: `0xC0`, an IPv4 packet with a correct header checksum and a total length equal to the frame's length, then `0xC0`. The packet is then handled as the first one, and no reply is sent.
+  - With `S66=1` (the default), a PPP LCP Configure-Request switches the modem to PPP mode: `0x7E`, `0xFF`, `0x03`, `0xC0`, `0x21`, code `1`, the rest of the request and a correct frame check sequence, then `0x7E`. The request is then answered as the start of the session.
+  - Nothing that can be typed on a terminal can do this, as `0xC0` and `0xFF` are not ASCII characters. The bytes of a possible frame are held back (not echoed, and not added to the command line) until it is known whether they are one; if they are not, those that could have been typed are processed as usual, slightly later. A mode is only ever entered from command mode, never while a connection is open (so a file upload cannot start one), and the data of `AT+CIPSEND` is not looked at.
+
+#### Leaving
+
+Both modes are left with the escape sequence: at least one second with nothing sent, the escape character (`S2`, `+` by default) three times, and at least one second with nothing sent. SLIP mode ends at once; PPP mode first closes the session with the host (LCP Terminate-Request). The modem then replies `NO CARRIER` and is in command mode again. A working SLIP or PPP host cannot send the sequence by accident: every frame starts and ends with a delimiter, so the last byte before a pause is never the escape character, and nothing after a pause starts with it. The escape sequence is not recognised in these modes if `S2` is set to one of the framing bytes (`0xC0`, `0xDB`, `0x7E` or `0x7D`).
+
+PPP mode also ends, back to command mode, when the host closes the session.
+
+#### Switching between SLIP and PPP
+
+The modem does not switch from one mode to the other by itself: in SLIP mode, PPP frames are thrown away, and in PPP mode, SLIP frames are thrown away. To change mode, the host must leave the current one with the escape sequence first.
 
 <br>
 
@@ -98,9 +133,9 @@ Read a register with `ATS<n>?` and set one with `ATS<n>=<v>`.
 | Register | Meaning | Values |
 |---|---|---|
 | `0` | Auto-answer: number of rings before answering an incoming connection (`0` disables auto-answer). | `0` to `255` |
-| `2` | Escape character used in the `+++` escape sequence. | `0` to `255` |
+| `2` | Escape character used in the `+++` escape sequence. The sequence is at least one second of silence, the character three times (no more than a second apart), then at least one second of silence. It also leaves [SLIP and PPP modes](#slip-and-ppp-modes). | `0` to `255` |
 | `3` | Carriage-return character code. | `0` to `127` |
-| `4` | Line-feed character code. | `0` to `127` |
+| `4` | Line-feed character code. A line feed straight after a carriage return is ignored, so a terminal that ends its lines with `CR LF` gives one line end, not two (in the `AT+CONFIG` and `AT+IRC` menus as well). | `0` to `127` |
 | `5` | Backspace character code. | `0` to `32` |
 | `40` | Streaming packet size, in bytes. | `≥ 1` |
 | `41` | Auto-stream mode; enter stream mode automatically on answer/connect:<br><br>| `0` - off<br>`>0` - on |
@@ -125,6 +160,8 @@ Read a register with `ATS<n>?` and set one with `ATS<n>=<v>`.
 | `62` | Telnet protocol handling on connections. | `0` - off<br>`>0` - on |
 | `63` | Hang-up trigger type. | `0` - none<br>`1`- PPP-hard<br>`2` - DTR<br>`3` - PDP |
 | `64` | Discard incoming NUL bytes. | `0` - off<br>`>0` - on |
+| `65` | Enter SLIP mode automatically when the host sends a SLIP frame in command mode (see [SLIP and PPP modes](#slip-and-ppp-modes)). Saved with `AT&W`. Shown by `ATI1` when off, and always by `ATI5`. | `0` - off<br>`1` - on (default) |
+| `66` | Enter PPP mode automatically when the host sends an LCP Configure-Request in command mode (see [SLIP and PPP modes](#slip-and-ppp-modes)). Saved with `AT&W`. Shown by `ATI1` when off, and always by `ATI5`. | `0` - off<br>`1` - on (default) |
 
 <br>
 
@@ -132,7 +169,16 @@ Read a register with `ATS<n>?` and set one with `ATS<n>=<v>`.
 
 These commands provide compatibility with software written for the stock Espressif ESP-AT firmware, so that utilities expecting this command set will continue to work. They are available from PerryZi 1.2.4.
 
-Note that, due to compatibility issues with existing software, the MOD-WIFI-ESP8266 build for the Agon Light / Neo6502 uses the Espressif v1.7.6 (NonOS) command set, whereas all other builds use the v2.3.0 (ESP-AT) command set.
+The MOD-WIFI-ESP8266 build for the Agon Light / Neo6502 uses the Espressif v1.7.6.0 (NonOS) command set, whereas all other builds use the v2.3.0.0 (ESP-AT) command set. This is due to existing Agon Light and Neo6502 software being written for the older Espressif firmware.
+
+#### Differences between command sets
+
+|| `v1.7.6.0` | `v2.3.0.0` |
+|---|---|---|
+| `AT+CIPRECVDATA` reply | `,<len>:<data>` | `:<len>,<data>` |
+| `_CUR` / `_DEF` suffixes | accepted | not accepted |
+| `AT+CIPDOMAIN` reply | `:<ip>` | `:"<ip>"` |
+| Failed `AT+CWJAP` returns | `FAIL` | `ERROR` |
 
 #### Compatibility Scope
 
@@ -229,7 +275,7 @@ In **passive** mode (`AT+CIPRECVMODE=1`) the arrival of data is announced once w
 
 | Command | Description |
 |---|---|
-| `AT+CIPSNTPCFG=<enable>,<timezone>[,"<server>"]` / `AT+CIPSNTPCFG?` | Read or set the SNTP configuration. `<enable>` `0` disables time updates, `1` enables them and forces an immediate update. The server defaults to `uk.pool.ntp.org`.<br><br>`+CIPSNTPCFG:<enable>,<timezone>,"<server>"` |
+| `AT+CIPSNTPCFG=<enable>,<timezone>[,"<server>"]` / `AT+CIPSNTPCFG?` | Read or set the SNTP configuration. `<enable>` `0` disables time updates, `1` enables them and forces an immediate update. The server defaults to `uk.pool.ntp.org`.<br><br>`<timezone>` is the offset from UTC, as in ESP-AT: whole hours from `-12` to `14`, or `[+\|-]hhmm` for an offset with minutes (for example `530` or `+0530`). It is matched to a time zone with exactly that offset; an offset that no time zone has returns `ERROR`, and nothing is changed.<br><br>`+CIPSNTPCFG:<enable>,<timezone>,"<server>"`<br><br>The time zone is reported in the same form; for a zone with summer time, its standard offset is given. |
 | `AT+CIPSNTPTIME?` | Current time in `asctime` format:<br><br>`+CIPSNTPTIME:<Day> <Mon> <date> <hh:mm:ss> <year>`<br><br>Returns `ERROR` if the time has not yet been set. |
 | `AT+SYSTIMESTAMP?` | Current time as a Unix epoch value:<br><br>`+SYSTIMESTAMP:<epoch>`<br><br>Returns `ERROR` if the time has not yet been set. |
 

@@ -86,9 +86,9 @@ This contains a full list of Hayes-style AT commands compatible with the PerryZi
 
 In SLIP and PPP modes, the serial line is a network link between the host computer and the modem. From PerryZi 1.3.0, the host shares the modem's own wifi IP address: there is no NAT, and packets are passed between the host and wifi unchanged. The modem is not a router, so it is not a hop on the way to anywhere; the first hop is the wifi network's own router.
 
-- Network to host: every TCP, UDP and ICMP packet for the modem’s wifi address is passed to the host, including incoming connections from the network, except UDP to port 68, which stays with the modem’s own DHCP client. Broadcasts and multicasts are passed only with S67=0 (by default they are blocked). Other IP protocols are not passed.
+- **Network to host**: every TCP, UDP and ICMP packet for the modem's wifi address is passed to the host, including incoming connections from the network, except UDP to port 68, which stays with the modem's own DHCP client. Broadcasts and multicasts are passed only with S67=0 (by default they are blocked). Other IP protocols are not passed.
  
-- Host to network: the host must send from the modem’s wifi address, which it shares; a packet with any other source address is dropped. A packet the host sends to that address, its own, is dropped too, as there is nowhere for it to go.
+- **Host to network**: the host must send from the modem's wifi address, which it shares; a packet with any other source address is dropped. A packet the host sends to that address, its own, is dropped too, as there is nowhere for it to go.
  
 - **Largest IP packet:** 1500 bytes, both ways.
 

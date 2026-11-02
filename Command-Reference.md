@@ -73,34 +73,46 @@ This contains a full list of Hayes-style AT commands compatible with the PerryZi
 
 | Command | Description |
 |---|---|
-| `AT+CONFIG` | Enter the interactive configuration menu. |
+| `AT+CONFIG` | Enter the interactive configuration menu. Its **SLIP and PPP settings** submenu toggles automatic SLIP entry (`S65`), automatic PPP entry (`S66`) and the blocking of broadcasts and multicasts to the host (`S67`); see [SLIP and PPP modes](#slip-and-ppp-modes). Settings changed in the menu are saved when you leave it and answer `y`. |
 | `AT+IRC` | Enter IRC chat mode. |
 | `AT+PING"host"` | Ping a host to test connectivity/DNS. |
-| `AT+PPP` | Enter PPP networking mode: the modem becomes a PPP server for the host and routes its traffic to wifi. Replies `OK` once the mode has started, or `ERROR` if it could not be started. See [SLIP and PPP modes](#slip-and-ppp-modes). |
+| `AT+PPP` | Enter PPP networking mode: the modem becomes a PPP server for the host, and the host's traffic is passed between the host and wifi unchanged; the host shares the modem's wifi address. Replies `OK` once the mode has started, or `ERROR` if it could not be started. See [SLIP and PPP modes](#slip-and-ppp-modes). |
 | `AT+PRINT<mode>:<host>:<port>/<path>` | Print to a CUPS/IPP printer. Mode is `A`scii, or `R`aw. |
-| `AT+SLIP` | Enter SLIP networking mode: IP packets over the serial line (RFC 1055), routed by the modem to wifi. Replies `OK` once the mode has started, or `ERROR` if it could not be started. See [SLIP and PPP modes](#slip-and-ppp-modes). |
+| `AT+SLIP` | Enter SLIP networking mode: IP packets over the serial line (RFC 1055), passed between the host and wifi unchanged; the host shares the modem's wifi address. Replies `OK` once the mode has started, or `ERROR` if it could not be started. See [SLIP and PPP modes](#slip-and-ppp-modes). |
 
 <br>
 
 ## SLIP and PPP modes
 
-In SLIP and PPP modes the serial line is a network link between the host computer and the modem, and the modem routes the host's traffic to and from wifi, translating the host's address to its own wifi address (NAT). The modem keeps its own wifi address, so the host's address does not change when the wifi address does. Incoming connections from the network to the host are not supported.
+In SLIP and PPP modes, the serial line is a network link between the host computer and the modem. From PerryZi 1.3.0, the host shares the modem's own wifi IP address: there is no NAT, and packets are passed between the host and wifi unchanged. The modem is not a router, so it is not a hop on the way to anywhere; the first hop is the wifi network's own router.
 
-| Setting | Value |
-|---|---|
-| Host address | `192.168.240.2` |
-| Modem (gateway) address | `192.168.240.1` |
-| Netmask | `255.255.255.0` |
-| Largest IP packet | 1500 bytes |
+- Network to host: every TCP, UDP and ICMP packet for the modem’s wifi address is passed to the host, including incoming connections from the network, except UDP to port 68, which stays with the modem’s own DHCP client. Broadcasts and multicasts are passed only with S67=0 (by default they are blocked). Other IP protocols are not passed.
+ 
+- Host to network: the host must send from the modem’s wifi address, which it shares; a packet with any other source address is dropped. A packet the host sends to that address, its own, is dropped too, as there is nowhere for it to go.
+ 
+- **Largest IP packet:** 1500 bytes, both ways.
 
-In SLIP mode the host must be configured with these addresses, and with a DNS server: `AT+CIPDNS?`, sent in command mode, reports the DNS servers the modem uses. In PPP mode the host is given its address, the modem's address and the modem's DNS servers during negotiation (IPCP); no authentication is asked for.
+#### Addresses
+
+In SLIP mode, the modem answers DHCP (and BOOTP) on the serial line itself, giving the host the modem's wifi address, the wifi netmask, the wifi gateway, the modem's DNS servers, and a lease of 3600 seconds. Nothing is answered while the modem has no wifi address, so the host must ask again. A request for an address that is no longer the modem's (for example after the modem has rejoined wifi with another address) is answered with a DHCPNAK, and the host must start again. A host set up with a fixed address instead must use the modem's own wifi address, so the modem needs a fixed address too: a static address set with `AT+CONFIG`, or a reservation on the router.
+
+In PPP mode the host is given the modem's wifi address, the wifi gateway as the modem's end of the link, and the modem's DNS servers during negotiation (IPCP). No authentication is asked for, and VJ header compression is not accepted.
+
+#### While a mode is active
+
+- Entering either mode closes any connections the modem itself has open.  
+ 
+- The modem's clock is not updated from NTP.
 
 #### Entering
 
 - `AT+SLIP` or `ATDT5517545` for SLIP, `AT+PPP` or `ATDT5517546` for PPP. The modem waits about a second, discards anything else received in that time (such as an `LF` after the command's `CR`), starts the mode and then replies. The host should wait for the reply before sending its first packet.
+ 
 - Automatically, from command mode, when the host simply starts sending packets, so that network software does not need to send any AT commands:
   - With `S65=1` (the default), a complete SLIP frame switches the modem to SLIP mode: `0xC0`, an IPv4 packet with a correct header checksum and a total length equal to the frame's length, then `0xC0`. The packet is then handled as the first one, and no reply is sent.
+ 
   - With `S66=1` (the default), a PPP LCP Configure-Request switches the modem to PPP mode: `0x7E`, `0xFF`, `0x03`, `0xC0`, `0x21`, code `1`, the rest of the request and a correct frame check sequence, then `0x7E`. The request is then answered as the start of the session.
+ 
   - Nothing that can be typed on a terminal can do this, as `0xC0` and `0xFF` are not ASCII characters. The bytes of a possible frame are held back (not echoed, and not added to the command line) until it is known whether they are one; if they are not, those that could have been typed are processed as usual, slightly later. A mode is only ever entered from command mode, never while a connection is open (so a file upload cannot start one), and the data of `AT+CIPSEND` is not looked at.
 
 #### Leaving
@@ -162,6 +174,7 @@ Read a register with `ATS<n>?` and set one with `ATS<n>=<v>`.
 | `64` | Discard incoming NUL bytes. | `0` - off<br>`>0` - on |
 | `65` | Enter SLIP mode automatically when the host sends a SLIP frame in command mode (see [SLIP and PPP modes](#slip-and-ppp-modes)). Saved with `AT&W`. Shown by `ATI1` when off, and always by `ATI5`. | `0` - off<br>`1` - on (default) |
 | `66` | Enter PPP mode automatically when the host sends an LCP Configure-Request in command mode (see [SLIP and PPP modes](#slip-and-ppp-modes)). Saved with `AT&W`. Shown by `ATI1` when off, and always by `ATI5`. | `0` - off<br>`1` - on (default) |
+| `67` | Block broadcasts and multicasts to the host in SLIP and PPP modes (see [SLIP and PPP modes](#slip-and-ppp-modes)). Saved with `AT&W`. Shown by `ATI1` when off, and always by `ATI5`. | `0` - off<br>`1` - on (default) |
 
 <br>
 
